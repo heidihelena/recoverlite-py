@@ -7,6 +7,13 @@ successful analysis). Degenerate fits that do not count are retained,
 and their marginal effect on coverage is reported. Conditional
 diagnosands (Type S, Type M) use bootstrap MCSEs and are marked unstable
 below the pre-specified minimum contributing count.
+
+Replication yield is informational and never thresholded: the
+probability that an independent same-design replication of a significant
+result is significant, in the direction of the original estimate, and
+retains at least half of its magnitude. It is appended last and uses a
+deterministic influence-function MCSE, so adding it leaves every other
+diagnosand and the random-number stream unchanged.
 """
 
 from __future__ import annotations
@@ -16,7 +23,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ._utils import mcse_boot, mcse_mean, mcse_prop, wilson_upper
+from ._utils import (REPLICATION_RETAIN, mcse_boot, mcse_mean, mcse_prop,
+                     replication_yield, wilson_upper)
 
 
 @dataclass
@@ -160,6 +168,29 @@ def compute_diagnosands(sim: dict, theta: float, unit: float, thresholds,
               "to the question (design problem)" if has_attrition else
               "no attrition or exclusions declared; zero in expectation "
               "by construction")))
+
+    pct = f"{100 * REPLICATION_RETAIN:g}%"
+    if row_type == "target":
+        ry = replication_yield(est, sig) if n_ok else None
+        if ry is not None and ry["n_sig"] > 0 and n_ok >= 2:
+            rows.append(Diagnosand(
+                "replication_yield", ry["value"], ry["mcse"], n_sig,
+                unstable=n_sig < min_n,
+                note=(f"Pr(same-design replication significant, in the "
+                      f"original direction, retaining >= {pct} of the "
+                      f"original estimate | original significant); "
+                      f"significance and direction alone "
+                      f"{ry['sig_only']:.3f}; informational (not "
+                      f"thresholded)")))
+        else:
+            rows.append(Diagnosand(
+                "replication_yield", float("nan"), float("nan"), 0,
+                unstable=True,
+                note="no significant simulations; not estimable"))
+    else:
+        rows.append(Diagnosand(
+            "replication_yield", float("nan"), float("nan"), 0,
+            note="n/a: reported under target rows only"))
 
     return {
         "rows": {r.name: r for r in rows},

@@ -43,6 +43,7 @@ diagnosands within 4× combined MCSE.
 | Cluster trial, LMM (Wald-z / Satterthwaite / Kenward–Roger) | ✅ lme4 + lmerTest + pbkrtest | ✅ internal exact REML fitter |
 | Cluster-level t-test | ✅ | ✅ |
 | Fragility curves (effect + nuisance) | ✅ | ✅ |
+| Replication yield (informational diagnosand, exact pair counting) | ✅ | ✅ |
 
 The mixed-model machinery is self-contained (numpy/scipy only — no
 statsmodels): a closed-form REML fitter for the random-intercept model

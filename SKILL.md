@@ -66,6 +66,12 @@ degenerate-fit handling (`degenerate_counts`); always set a `seed`.
 - Results are dataclasses/dicts, not data frames:
   `result.runs["target_declared"]["diagnosands"]["rows"]["power" ...]`
   — each row has .value, .mcse, .n_contributing, .unstable, .note.
+- `replication_yield` (target rows; informational, never thresholded):
+  the probability that a same-design replication of a significant result
+  is significant, in the original direction, and retains >= 50% of the
+  original estimate. It assumes the declared assumptions hold in both
+  studies: an upper reference point for the design, not a prediction
+  that a finding will replicate.
 - Cross-implementation agreement with the R worked examples is enforced
   by tests/test_smoke_and_r_crosscheck.py; if you change the DGP or an
   estimator, those tolerances are the contract you must keep.

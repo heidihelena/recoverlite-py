@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._utils import mcse_mean, mcse_prop
+from ._utils import mcse_mean, mcse_prop, replication_yield
 from .constructors import ClusterTrial, RecoveryDesign
 from .scenarios import scenario_params
 from .simulate import run_scenario
@@ -38,6 +38,7 @@ def _curve(design, specs, sims, value_name, rng):
             "type_m": (float(np.mean(np.abs(est[sig]))) / abs(theta)
                        if n_sig > 0 else float("nan")),
             "type_m_n": n_sig,
+            "replication_yield": replication_yield(est, sig)["value"],
             "precision": float(width.mean()),
         })
     return rows
