@@ -303,6 +303,10 @@ def _provenance(result) -> tuple[str, ...]:
     a = d.answer_strategy
     if isinstance(ds, TwoArmTrial):
         ds_line = f"two-arm trial, {ds.n_per_arm} per arm"
+    elif getattr(ds, "kind", "") == "multilab_trial":
+        ds_line = (f"multi-laboratory trial, {ds.n_labs} lab(s) x "
+                   f"{ds.n_per_arm_per_lab} per arm, declared "
+                   f"between-laboratory effect SD {ds.effect_sd:g}")
     else:
         ds_line = (f"cluster trial, {ds.n_clusters} x {ds.n_per_cluster}, "
                    f"declared ICC {ds.icc:g}")

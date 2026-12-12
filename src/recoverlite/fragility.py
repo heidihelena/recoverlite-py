@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from ._utils import mcse_mean, mcse_prop, replication_yield
-from .constructors import ClusterTrial, RecoveryDesign
+from .constructors import ClusterTrial, MultilabTrial, RecoveryDesign
 from .scenarios import scenario_params
 from .simulate import run_scenario
 
@@ -61,9 +61,13 @@ def nuisance_fragility(design: RecoveryDesign, parameter: str, values,
                        sims: int = 500,
                        seed: int | None = None) -> list[dict]:
     """Fragility over a binding nuisance parameter, at the SESOI."""
-    if parameter not in ("attrition_rate", "reliability", "icc"):
+    if parameter not in ("attrition_rate", "reliability", "icc",
+                         "effect_sd"):
         raise ValueError(
-            "`parameter` must be attrition_rate/reliability/icc")
+            "`parameter` must be attrition_rate/reliability/icc/effect_sd")
+    if parameter == "effect_sd" and not isinstance(design.data_strategy,
+                                                   MultilabTrial):
+        raise ValueError("`effect_sd` fragility requires a multilab_trial()")
     if parameter == "icc" and not isinstance(design.data_strategy,
                                              ClusterTrial):
         raise ValueError("`icc` fragility requires a cluster_trial()")
@@ -79,6 +83,8 @@ def nuisance_fragility(design: RecoveryDesign, parameter: str, values,
             ov.update(rate_control=v, rate_treated=v)
         elif parameter == "reliability":
             ov.update(reliability=v)
+        elif parameter == "effect_sd":
+            ov.update(effect_sd=v)
         else:
             ov.update(icc=v)
         specs.append((v, ov))

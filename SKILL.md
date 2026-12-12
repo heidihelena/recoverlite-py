@@ -66,6 +66,12 @@ degenerate-fit handling (`degenerate_counts`); always set a `seed`.
 - Results are dataclasses/dicts, not data frames:
   `result.runs["target_declared"]["diagnosands"]["rows"]["power" ...]`
   — each row has .value, .mcse, .n_contributing, .unstable, .note.
+- `multilab_trial(n_labs, n_per_arm_per_lab, effect_sd, ...)` declares
+  between-laboratory variation of the effect; the target is the mean
+  effect over laboratories. Pair it with `lab_effect_ttest` (needs
+  >= 2 laboratories). A pooled `linear_model` on one laboratory is
+  allowed but will show poor coverage and inflated target-null
+  rejection when `effect_sd > 0` - that is the finding, not a bug.
 - `replication_yield` (target rows; informational, never thresholded):
   the probability that a same-design replication of a significant result
   is significant, in the original direction, and retains >= 50% of the

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from . import __version__
-from .constructors import ClusterTrial, TwoArmTrial
+from .constructors import ClusterTrial, MultilabTrial, TwoArmTrial
 from .verdict import verdict as compute_verdict
 
 
@@ -23,6 +23,18 @@ def describe_design(d) -> list[str]:
         if ds.noncompliance > 0:
             lines.append(f"One-sided noncompliance: {ds.noncompliance:g} of "
                          "treated receive no treatment.")
+    elif isinstance(ds, MultilabTrial):
+        bound = ("no upper plausible bound declared"
+                 if ds.effect_sd_pessimistic is None
+                 else f"upper plausible bound {ds.effect_sd_pessimistic:g}")
+        lines.append(
+            f"Data strategy: individually randomized trial in {ds.n_labs} "
+            f"laboratory(ies); {ds.n_per_arm_per_lab} recruited per arm per "
+            f"laboratory, randomized 1:1 within laboratory; declared "
+            f"between-laboratory SD of the effect {ds.effect_sd:g}, {bound}; "
+            f"laboratory-level SD {ds.lab_sd:g}; baseline-outcome "
+            f"correlation rho = {ds.baseline_outcome_cor:g}. The target is "
+            "the mean effect over the population of laboratories.")
     else:
         bound = ("no upper plausible bound declared"
                  if ds.icc_pessimistic is None

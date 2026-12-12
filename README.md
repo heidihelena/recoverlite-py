@@ -44,6 +44,7 @@ diagnosands within 4× combined MCSE.
 | Cluster-level t-test | ✅ | ✅ |
 | Fragility curves (effect + nuisance) | ✅ | ✅ |
 | Replication yield (informational diagnosand, exact pair counting) | ✅ | ✅ |
+| Multi-laboratory trial (between-laboratory effect SD) + laboratory-level t-test | ✅ | ✅ |
 
 The mixed-model machinery is self-contained (numpy/scipy only — no
 statsmodels): a closed-form REML fitter for the random-intercept model
