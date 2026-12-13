@@ -40,7 +40,9 @@ def test_two_arm_grid_end_to_end():
     assert set(diag) == {"rejection_rate", "target_bias", "estimator_bias",
                          "coverage", "analyzable_coverage", "type_s",
                          "type_m", "precision", "model_failure",
-                         "estimand_drift"}
+                         "estimand_drift", "replication_yield"}
+    assert 0.0 <= diag["replication_yield"].value <= 1.0
+    assert math.isnan(get(res, "null_declared", "replication_yield").value)
     # exact decomposition: target bias = estimator bias + drift
     assert diag["target_bias"].value == pytest.approx(
         diag["estimator_bias"].value + diag["estimand_drift"].value,

@@ -108,6 +108,60 @@ def cluster_trial(n_clusters: int, n_per_cluster: int, icc: float,
 
 
 @dataclass(frozen=True)
+class MultilabTrial:
+    """Individually randomized trial run in one or more laboratories.
+
+    Each laboratory l draws its own treatment effect theta + b_l, with
+    b_l ~ N(0, effect_sd^2), and its own level a_l ~ N(0, lab_sd^2);
+    units are randomized 1:1 WITHIN each laboratory and the within-
+    laboratory outcome has unit SD given treatment. The target estimand
+    theta is the mean effect over the population of laboratories, so
+    `n_labs = 1` declares a single-laboratory study whose realized
+    effect differs from theta by its own b_l.
+
+    `effect_sd` is the between-laboratory SD of the treatment effect in
+    outcome-SD units; `effect_sd_pessimistic` is its upper plausible
+    bound for the pessimistic scenario rows.
+    """
+
+    n_labs: int
+    n_per_arm_per_lab: int
+    effect_sd: float
+    effect_sd_pessimistic: float | None = None
+    lab_sd: float = 0.0
+    baseline_outcome_cor: float = 0.5
+    evidence: str | None = None
+    allocation: float = field(default=0.5, init=False)
+    kind: str = field(default="multilab_trial", init=False)
+
+    def __post_init__(self):
+        if self.n_labs < 1 or self.n_labs != int(self.n_labs):
+            raise ValueError("`n_labs` must be a whole number >= 1")
+        if self.n_per_arm_per_lab < 2 or \
+                self.n_per_arm_per_lab != int(self.n_per_arm_per_lab):
+            raise ValueError(
+                "`n_per_arm_per_lab` must be a whole number >= 2")
+        if not (self.effect_sd >= 0):
+            raise ValueError("`effect_sd` must be >= 0")
+        if self.effect_sd_pessimistic is not None and not (
+                self.effect_sd_pessimistic >= self.effect_sd):
+            raise ValueError("`effect_sd_pessimistic` must be >= effect_sd")
+        if not (self.lab_sd >= 0):
+            raise ValueError("`lab_sd` must be >= 0")
+        if not (0 <= self.baseline_outcome_cor < 1):
+            raise ValueError("`baseline_outcome_cor` must be in [0, 1)")
+
+
+def multilab_trial(n_labs: int, n_per_arm_per_lab: int, effect_sd: float,
+                   effect_sd_pessimistic: float | None = None,
+                   lab_sd: float = 0.0, baseline_outcome_cor: float = 0.5,
+                   evidence: str | None = None) -> MultilabTrial:
+    return MultilabTrial(int(n_labs), int(n_per_arm_per_lab), effect_sd,
+                         effect_sd_pessimistic, lab_sd,
+                         baseline_outcome_cor, evidence)
+
+
+@dataclass(frozen=True)
 class MeasuredOutcome:
     """Classical ADDITIVE measurement error: y = y* + e, Var(e) = 1/r - 1.
 
@@ -188,7 +242,10 @@ class PlannedAnalysis:
     `formula` uses the R-style syntax of the paper's API sketch, e.g.
     "y_observed ~ treatment", "y_observed ~ treatment + baseline",
     "y_observed ~ treatment + (1 | cluster)". Available columns:
-    y_observed, treatment, baseline, cluster.
+    y_observed, treatment, baseline, cluster. `lab_effect_ttest` (for
+    multilab_trial() with two or more laboratories) takes the outcome
+    from the formula, estimates the treatment contrast within each
+    laboratory, and runs a one-sample t test across laboratories.
 
     For `lmm_random_intercept`, `inference` selects "satterthwaite"
     (default, matching the R implementation's default), "kenward_roger",
@@ -258,7 +315,7 @@ class RecoveryDesign:
     """The assembled declaration (Step 2)."""
 
     target: TargetEstimand
-    data_strategy: TwoArmTrial | ClusterTrial
+    data_strategy: TwoArmTrial | ClusterTrial | MultilabTrial
     answer_strategy: PlannedAnalysis
     measurement: MeasuredOutcome | None = None
     missingness: AttritionModel | None = None
@@ -267,7 +324,7 @@ class RecoveryDesign:
 
 
 def declare_recovery(target: TargetEstimand,
-                     data_strategy: TwoArmTrial | ClusterTrial,
+                     data_strategy: TwoArmTrial | ClusterTrial | MultilabTrial,
                      answer_strategy: PlannedAnalysis,
                      measurement: MeasuredOutcome | None = None,
                      missingness: AttritionModel | None = None,
@@ -281,9 +338,14 @@ def declare_recovery(target: TargetEstimand,
     from .registry import get_estimator
     is_cluster = isinstance(data_strategy, ClusterTrial)
     spec = get_estimator(answer_strategy.estimator)
+    is_multilab = isinstance(data_strategy, MultilabTrial)
     if not is_cluster and spec.needs_cluster:
         raise ValueError(
             "Cluster-based estimators require a cluster_trial() data strategy")
+    if spec.needs_lab and not (is_multilab and data_strategy.n_labs >= 2):
+        raise ValueError(
+            "Laboratory-level estimators require a multilab_trial() data "
+            "strategy with n_labs >= 2")
 
     omissions = []
     if measurement is None:
@@ -295,6 +357,14 @@ def declare_recovery(target: TargetEstimand,
     if not is_cluster:
         omissions.append("Observations are treated as independent "
                          "(no clustering declared).")
+    if not is_multilab:
+        omissions.append("Between-laboratory variation of the effect was "
+                         "not declared; the effect is treated as identical "
+                         "across laboratories and sites.")
+    if is_multilab and not spec.needs_lab:
+        omissions.append("Multi-laboratory data strategy with a pooled "
+                         "estimator: between-laboratory variation of the "
+                         "effect is ignored by the analysis.")
     if is_cluster and not spec.needs_cluster:
         omissions.append("Cluster-randomized data strategy with an "
                          "independent-observations estimator: observations "

@@ -29,6 +29,7 @@ class EstimatorSpec:
     fit: Callable  # fit(analysis, data, rng) -> record dict
     needs_cluster: bool = False
     description: str = ""
+    needs_lab: bool = False
 
 
 _REGISTRY: dict[str, EstimatorSpec] = {}
@@ -42,6 +43,7 @@ def _ensure_shipped() -> None:
 
 def register_estimator(name: str, fit: Callable, *,
                        needs_cluster: bool = False,
+                       needs_lab: bool = False,
                        description: str = "",
                        overwrite: bool = False) -> EstimatorSpec:
     """Register an estimator under `name` for use in planned_analysis().
@@ -61,7 +63,7 @@ def register_estimator(name: str, fit: Callable, *,
             f"estimator '{name}' is already registered; pass "
             "overwrite=True to replace it deliberately")
     spec = EstimatorSpec(name=name, fit=fit, needs_cluster=bool(needs_cluster),
-                         description=description)
+                         description=description, needs_lab=bool(needs_lab))
     _REGISTRY[name] = spec
     return spec
 

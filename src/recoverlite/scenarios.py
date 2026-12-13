@@ -3,7 +3,8 @@
 Crossed grid: null and target effects x declared and pessimistic
 nuisance assumptions. The pessimistic rows perturb NUISANCE assumptions
 only (attrition x1.5 capped, reliability -0.10, ICC to its declared
-upper bound, noncompliance +50%); the target effect is NEVER shrunk
+upper bound, between-laboratory effect SD to its declared upper
+bound, noncompliance +50%); the target effect is NEVER shrunk
 automatically. Target rows run at the SESOI; a declared effect above the
 SESOI adds an informational expected-effect row outside the verdict.
 """
@@ -13,7 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .constructors import ClusterTrial, RecoveryDesign, TwoArmTrial
+from .constructors import (ClusterTrial, MultilabTrial, RecoveryDesign,
+                           TwoArmTrial)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,24 @@ def pessimistic_overrides(design: RecoveryDesign) -> tuple[dict, str, list]:
                 "(NO upper bound declared; icc + 0.10)")
             tiers.append("ICC upper bound: package default (icc + 0.10) - "
                          "declare `icc_pessimistic` from field evidence")
+    if isinstance(ds, MultilabTrial):
+        if ds.effect_sd_pessimistic is not None:
+            overrides["effect_sd"] = ds.effect_sd_pessimistic
+            rationale.append(
+                f"between-laboratory effect SD {ds.effect_sd:g} -> "
+                f"{overrides['effect_sd']:g} (declared upper bound)")
+            tiers.append("between-laboratory effect SD upper bound: "
+                         + (ds.evidence
+                            or "researcher-declared (no source stated)"))
+        else:
+            overrides["effect_sd"] = ds.effect_sd + 0.10
+            rationale.append(
+                f"between-laboratory effect SD {ds.effect_sd:g} -> "
+                f"{overrides['effect_sd']:g} (NO upper bound declared; "
+                "effect_sd + 0.10)")
+            tiers.append("between-laboratory effect SD upper bound: package "
+                         "default (effect_sd + 0.10) - declare "
+                         "`effect_sd_pessimistic` from field evidence")
     if isinstance(ds, TwoArmTrial) and ds.noncompliance > 0:
         overrides["noncompliance"] = min(ds.noncompliance * 1.5, 0.95)
         rationale.append(
@@ -108,6 +128,12 @@ def scenario_params(design: RecoveryDesign,
         p["n_per_arm"] = ds.n_per_arm
         p["rho"] = ds.baseline_outcome_cor
         p["noncompliance"] = overrides.get("noncompliance", ds.noncompliance)
+    elif isinstance(ds, MultilabTrial):
+        p["n_labs"] = ds.n_labs
+        p["n_per_arm_per_lab"] = ds.n_per_arm_per_lab
+        p["rho"] = ds.baseline_outcome_cor
+        p["lab_sd"] = ds.lab_sd
+        p["effect_sd"] = overrides.get("effect_sd", ds.effect_sd)
     else:
         p["n_clusters"] = ds.n_clusters
         p["n_per_cluster"] = ds.n_per_cluster

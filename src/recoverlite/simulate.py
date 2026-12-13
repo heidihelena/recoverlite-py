@@ -58,7 +58,25 @@ def draw_data(params: dict, rng: np.random.Generator) -> dict:
         y_true = eff * complier * z + rho * baseline + \
             math.sqrt(1 - rho ** 2) * eps
         cluster = None
+        lab = None
+    elif params["kind"] == "multilab_trial":
+        n_labs = params["n_labs"]
+        m = params["n_per_arm_per_lab"]
+        n = n_labs * 2 * m
+        lab = np.repeat(np.arange(n_labs), 2 * m)
+        z = np.zeros(n, dtype=int)
+        for l in range(n_labs):
+            z[2 * m * l + rng.permutation(2 * m)[:m]] = 1
+        a_l = rng.normal(0, 1, n_labs) * params["lab_sd"]
+        b_l = rng.normal(0, 1, n_labs) * params["effect_sd"]
+        baseline = rng.standard_normal(n)
+        eps = rng.standard_normal(n)
+        rho = params["rho"]
+        y_true = a_l[lab] + (params["effect"] + b_l[lab]) * z + \
+            rho * baseline + math.sqrt(1 - rho ** 2) * eps
+        cluster = None
     else:
+        lab = None
         n_cl = params["n_clusters"]
         n_pp = params["n_per_cluster"]
         n = n_cl * n_pp
@@ -93,7 +111,8 @@ def draw_data(params: dict, rng: np.random.Generator) -> dict:
         retained = np.ones(n, dtype=bool)
 
     return {"treatment": z, "baseline": baseline, "y_true": y_true,
-            "y_observed": y_obs, "retained": retained, "cluster": cluster}
+            "y_observed": y_obs, "retained": retained, "cluster": cluster,
+            "lab": lab}
 
 
 # ---------------------------------------------------------------------
@@ -204,6 +223,46 @@ def fit_cluster_mean_ttest(analysis, data, rng=None) -> dict:
                    p=float(2 * stats.t.sf(abs(est / se), dfree)),
                    ci_lo=est - tcrit * se, ci_hi=est + tcrit * se)
     except Exception:
+        out["fatal"] = True
+    return out
+
+
+def fit_lab_effect_ttest(analysis, data, rng=None) -> dict:
+    """Two-stage random-effects analysis for multi-laboratory trials.
+
+    Stage 1 estimates the treatment contrast within each laboratory;
+    stage 2 is a one-sample t test of those contrasts on (labs - 1)
+    degrees of freedom. The laboratory, not the animal or participant,
+    is the unit of inference, so the interval targets the mean effect
+    over laboratories. A laboratory with an empty arm is a fatal error.
+    """
+    out = dict(_EMPTY)
+    try:
+        mask = data["retained"]
+        lab = np.asarray(data["lab"])[mask]
+        y = np.asarray(data[analysis.terms["outcome"]], dtype=float)[mask]
+        z = np.asarray(data["treatment"])[mask]
+        ids = np.unique(np.asarray(data["lab"]))
+        d = np.empty(len(ids))
+        for k, l in enumerate(ids):
+            y1, y0 = y[(lab == l) & (z == 1)], y[(lab == l) & (z == 0)]
+            if y1.size == 0 or y0.size == 0:
+                out["fatal"] = True
+                return out
+            d[k] = y1.mean() - y0.mean()
+        L = len(d)
+        est = float(d.mean())
+        se = float(d.std(ddof=1) / math.sqrt(L))
+        if not (se > 0):
+            out["fatal"] = True
+            return out
+        dfree = L - 1
+        tcrit = stats.t.ppf(1 - analysis.alpha / 2, dfree)
+        out.update(estimate=est, se=se,
+                   p=float(2 * stats.t.sf(abs(est / se), dfree)),
+                   ci_lo=est - tcrit * se, ci_hi=est + tcrit * se)
+    except Exception:
+        out = dict(_EMPTY)
         out["fatal"] = True
     return out
 
@@ -346,3 +405,6 @@ register_estimator(
 register_estimator(
     "mi_baseline_adjusted", fit_mi_baseline_adjusted,
     description="normal-model MI + Rubin's rules, Barnard-Rubin df")
+register_estimator(
+    "lab_effect_ttest", fit_lab_effect_ttest, needs_lab=True,
+    description="one-sample t test on within-laboratory treatment contrasts")
